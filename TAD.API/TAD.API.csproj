@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- .NET 8 is the current LTS (Long Term Support) release - supported
+         the longest, which matters for a project meant to be maintained
+         iteratively over time. Bumping this to a newer .NET version later
+         is a one-line change here; nothing else in the project needs to
+         change to do that. -->
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>TAD.API</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Issues and validates the JWT bearer tokens used for authentication
+         (replaces the OWIN/System.Web.Http OAuth provider from the
+         .NET Framework version - see Services/TokenService.cs). -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="8.0.10" />
+
+    <!-- JwtSecurityTokenHandler/JwtSecurityToken, used by
+         Services/TokenService.cs to build the token returned from
+         POST /api/account/login. Referenced explicitly (rather than
+         relying on it arriving transitively through the package above)
+         so the dependency is visible here in one place. -->
+    <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.0.1" />
+
+    <!-- EF Core, SQL Server provider (replaces EF6/System.Data.Entity). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.10" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.10" />
+
+    <!-- Swagger/OpenAPI - ADDED. Not present in the .NET Framework version.
+         Gives an interactive test page (see Program.cs) so endpoints can
+         be exercised from a browser without Postman/curl, which is
+         especially useful the first time this project is run. -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
+  </ItemGroup>
+
+</Project>

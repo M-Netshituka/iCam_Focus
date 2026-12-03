@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TAD Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+    <div class="app-shell">
+        <!-- Nav rail: role-aware. Users/Reports are hidden entirely for roles
+             that can't use them (see js/app.js applyRoleVisibility), matching
+             [Authorize(Roles=...)] on UsersController/ReportsController
+             server-side. Everything else is visible to all roles for reading,
+             with write actions gated inside each view instead. -->
+        <nav class="nav-rail">
+            <div class="brand">TAD</div>
+            <div class="brand-sub">TRAFFIC ARCHIVE CONSOLE</div>
+
+            <a class="nav-link active" data-view="dashboard">Dashboard</a>
+            <a class="nav-link" data-view="registry">Asset List</a>
+            <a class="nav-link" data-view="locations">Locations</a>
+            <a class="nav-link" data-view="engineering">Engineering Logs</a>
+            <a class="nav-link" data-view="software">Software</a>
+            <a class="nav-link" data-view="connectivity">Connectivity</a>
+            <a class="nav-link" data-view="users" id="nav-users" hidden>Users</a>
+            <a class="nav-link" data-view="reports" id="nav-reports" hidden>Reports</a>
+
+            <div class="nav-spacer"></div>
+
+            <div class="user-card">
+                <div class="who" id="who-am-i">-</div>
+                <div class="role-badge" id="role-badge">-</div>
+                <button class="btn-secondary btn-block" id="sign-out">Sign out</button>
+            </div>
+        </nav>
+
+        <main class="main-panel">
+
+            <!-- ================= Dashboard ================= -->
+            <section class="view active" id="view-dashboard">
+                <div class="panel-header">
+                    <div>
+                        <h1>Dashboard</h1>
+                        <span class="badge-count" id="dashboard-count">-</span>
+                    </div>
+                </div>
+
+                <div class="status-legend">
+                    <span><i class="dot active"></i> Active</span>
+                    <span><i class="dot attention"></i> Attention (Under Repair / calibration due within 30 days)</span>
+                    <span><i class="dot inactive"></i> Inactive (Service Center / calibration overdue)</span>
+                    <span><i class="dot stored"></i> Stored</span>
+                </div>
+                <p class="hint-text" style="margin-top:-8px;">Retired units are left off this overview - see Asset List for the full fleet, including retired units.</p>
+
+                <div class="region-toggle" id="region-toggle">
+                    <button type="button" class="toggle-btn active" data-region="">All</button>
+                    <button type="button" class="toggle-btn" data-region="Central">Central</button>
+                    <button type="button" class="toggle-btn" data-region="COCT">COCT</button>
+                </div>
+
+                <div id="dashboard-groups">
+                    <p class="hint-text">Loading...</p>
+                </div>
+            </section>
+
+            <!-- ================= Asset List (full registry, incl. retired) ================= -->
+            <section class="view" id="view-registry">
+                <div class="panel-header">
+                    <div>
+                        <h1>Asset List</h1>
+                        <span class="badge-count" id="registry-count">-</span>
+                    </div>
+                    <button class="btn-primary" id="open-add-camera" hidden>+ Add camera</button>
+                </div>
+
+                <div class="filters">
+                    <select id="filter-status">
+                        <option value="">All statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Stored">Stored</option>
+                        <option value="Service Center">Service Center</option>
+                        <option value="Under Repair">Under Repair</option>
+                        <option value="Retired">Retired</option>
+                    </select>
+                </div>
+
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Serial #</th>
+                            <th>Type</th>
+                            <th>Status</th>
+                            <th>Model</th>
+                            <th>Location</th>
+                            <th>Deployed</th>
+                            <th>Cal. next due</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="registry-rows">
+                        <tr class="empty-row"><td colspan="8">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ================= Locations ================= -->
+            <section class="view" id="view-locations">
+                <div class="panel-header">
+                    <div>
+                        <h1>Locations</h1>
+                        <span class="badge-count" id="locations-count">-</span>
+                    </div>
+                    <button class="btn-primary" id="open-add-location" hidden>+ Add location</button>
+                </div>
+
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Name</th>
+                            <th>Suburb</th>
+                            <th>Region</th>
+                            <th>Direction</th>
+                            <th>Site type</th>
+                            <th>Measurement</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="locations-rows">
+                        <tr class="empty-row"><td colspan="8">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ================= Engineering Logs ================= -->
+            <section class="view" id="view-engineering">
+                <div class="panel-header">
+                    <div>
+                        <h1>Engineering Logs</h1>
+                        <span class="badge-count" id="engineering-count">-</span>
+                    </div>
+                    <button class="btn-primary" id="open-add-engineering" hidden>+ Log entry</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Date</th><th>Camera</th><th>Component change</th><th>Work done</th></tr>
+                    </thead>
+                    <tbody id="engineering-rows">
+                        <tr class="empty-row"><td colspan="4">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ================= Software ================= -->
+            <section class="view" id="view-software">
+                <div class="panel-header">
+                    <div>
+                        <h1>Software</h1>
+                        <span class="badge-count" id="software-count">-</span>
+                    </div>
+                    <button class="btn-primary" id="open-add-software" hidden>+ Add version</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Version</th><th>Type</th><th>Applies to</th><th>Status</th><th>Release date</th></tr>
+                    </thead>
+                    <tbody id="software-rows">
+                        <tr class="empty-row"><td colspan="5">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ================= Connectivity ================= -->
+            <section class="view" id="view-connectivity">
+                <div class="panel-header">
+                    <div>
+                        <h1>Connectivity</h1>
+                        <span class="badge-count" id="connectivity-count">-</span>
+                    </div>
+                    <button class="btn-primary" id="open-add-connectivity" hidden>+ Add record</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Date</th><th>Camera</th><th>WiFi</th><th>Ethernet</th><th>LAN</th><th>3G</th></tr>
+                    </thead>
+                    <tbody id="connectivity-rows">
+                        <tr class="empty-row"><td colspan="6">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ================= Users (Admin only) ================= -->
+            <section class="view" id="view-users">
+                <div class="panel-header">
+                    <div>
+                        <h1>Users</h1>
+                        <span class="badge-count" id="users-count">-</span>
+                    </div>
+                    <button class="btn-primary" id="open-add-user">+ Add user</button>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>Username</th><th>Name</th><th>Email</th><th>Department</th><th>Role</th><th>Active</th><th></th></tr>
+                    </thead>
+                    <tbody id="users-rows">
+                        <tr class="empty-row"><td colspan="7">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- ================= Reports (Operations/Admin only) ================= -->
+            <section class="view" id="view-reports">
+                <div class="panel-header">
+                    <div>
+                        <h1>Reports</h1>
+                        <span class="badge-count" id="reports-count">-</span>
+                    </div>
+                    <button class="btn-secondary" id="export-csv">Export registry CSV</button>
+                </div>
+                <p class="hint-text" style="margin-top:0;">Audit trail - most recent 500 changes across every table.</p>
+                <table class="data-table">
+                    <thead>
+                        <tr><th>When</th><th>Table</th><th>Record</th><th>Action</th><th>User ID</th></tr>
+                    </thead>
+                    <tbody id="reports-rows">
+                        <tr class="empty-row"><td colspan="5">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ================= Add/Edit camera modal ================= -->
+    <div class="modal-overlay" id="add-camera-modal" hidden>
+        <form class="modal" id="add-camera-form">
+            <h2 id="camera-modal-title">Add camera</h2>
+            <p class="hint-text" style="margin-top:0;">Fields left blank are simply omitted - only serial number and type are required.</p>
+
+            <div class="field-row">
+                <div>
+                    <label for="cam-serial">Serial number *</label>
+                    <input type="number" id="cam-serial" required />
+                </div>
+                <div>
+                    <label for="cam-type">Camera type *</label>
+                    <select id="cam-type" required>
+                        <option value="">Select...</option>
+                        <option>Radar</option>
+                        <option>Laser</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div>
+                    <label for="cam-model">Model number</label>
+                    <input type="text" id="cam-model" />
+                </div>
+                <div>
+                    <label for="cam-hardware">Hardware ID</label>
+                    <input type="text" id="cam-hardware" />
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div>
+                    <label for="cam-status">Status</label>
+                    <select id="cam-status">
+                        <option>Active</option>
+                        <option>Stored</option>
+                        <option>Service Center</option>
+                        <option>Under Repair</option>
+                        <option>Retired</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="cam-location">Location</label>
+                    <select id="cam-location">
+                        <option value="">Unassigned</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div>
+                    <label for="cam-deployed">Deployment date</label>
+                    <input type="date" id="cam-deployed" />
+                </div>
+                <div>
+                    <label for="cam-sysver">System version</label>
+                    <input type="number" id="cam-sysver" />
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div>
+                    <label for="cam-cal-last">Last calibration</label>
+                    <input type="date" id="cam-cal-last" />
+                </div>
+                <div>
+                    <label for="cam-cal-next">Next calibration due</label>
+                    <input type="date" id="cam-cal-next" />
+                </div>
+            </div>
+
+            <label for="cam-owner">Owner</label>
+            <input type="text" id="cam-owner" />
+
+            <div id="camera-connectivity-fileds">
+                <p class="hint-text">Connectivity (optional - can be filled in or changed later from the Connectivity page)</p>
+                <div class="field-row">
+                    <div>
+                        <label for="cam-wifi">WiFi IP</label>
+                        <input type="text" id="cam-wifi" />
+                    </div>
+                    <div>
+                        <label for="cam-eth">Ethernet IP</label>
+                        <input type="text" id="cam-eth" />
+                    </div>
+                </div>
+                <div class="field-row">
+                    <div>
+                        <label for="cam-lan">LAN IP</label>
+                        <input type="text" id="cam-lan" />
+                    </div>
+                    <div>
+                        <label for="cam-3g">3G IP</label>
+                        <input type="text" id="cam-3g" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="error-text" id="add-camera-error"></div>
+
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary" id="save-camera-btn">Save camera</button>
+                <button type="button" class="btn-secondary" id="cancel-add-camera">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ================= Add/Edit location modal ================= -->
+    <div class="modal-overlay" id="add-location-modal" hidden>
+        <form class="modal" id="add-location-form">
+            <h2 id="location-modal-title">Add location</h2>
+
+            <div class="field-row">
+                <div>
+                    <label for="loc-code">Location code *</label>
+                    <input type="number" id="loc-code" required />
+                </div>
+                <div>
+                    <label for="loc-name">Location name *</label>
+                    <input type="text" id="loc-name" required />
+                </div>
+            </div>
+
+            <label for="loc-descr">Description</label>
+            <input type="text" id="loc-descr" />
+
+            <div class="field-row">
+                <div>
+                    <label for="loc-suburb">Suburb</label>
+                    <input type="text" id="loc-suburb" />
+                </div>
+                <div>
+                    <label for="loc-region">Region</label>
+                    <select id="loc-region">
+                        <option value="">Select...</option>
+                        <option>Central</option>
+                        <option>COCT</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="field-row">
+                <div>
+                    <label for="loc-direction">Direction</label>
+                    <select id="loc-direction">
+                        <option value="">Select...</option>
+                        <option value="N>S">N &gt; S</option>
+                        <option value="S>N">S &gt; N</option>
+                        <option value="E>W">E &gt; W</option>
+                        <option value="W>E">W &gt; E</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="loc-sitetype">Site type</label>
+                    <select id="loc-sitetype">
+                        <option value="">Select...</option>
+                        <option>Fixed Site</option>
+                        <option>Mobile</option>
+                        <option>Red Light</option>
+                        <option>Average Speed</option>
+                    </select>
+                </div>
+            </div>
+
+            <label for="loc-meastype">Measurement type</label>
+            <select id="loc-meastype">
+                <option value="">Select...</option>
+                <option>Laser</option>
+                <option>Radar</option>
+            </select>
+
+            <div class="error-text" id="add-location-error"></div>
+
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary" id="save-location-btn">Save location</button>
+                <button type="button" class="btn-secondary" id="cancel-add-location">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ================= Add engineering log modal ================= -->
+    <div class="modal-overlay" id="add-engineering-modal" hidden>
+        <form class="modal" id="add-engineering-form">
+            <h2>Log entry</h2>
+            <div class="field-row">
+                <div>
+                    <label for="eng-serial">Camera serial number *</label>
+                    <input type="number" id="eng-serial" required />
+                </div>
+                <div>
+                    <label for="eng-type">Camera type</label>
+                    <select id="eng-type">
+                        <option value="">Select...</option>
+                        <option>Radar</option>
+                        <option>Laser</option>
+                    </select>
+                </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; margin-top:14px;">
+                <input type="checkbox" id="eng-component-change" style="width:auto;" /> Component was changed
+            </label>
+            <label for="eng-work-done">Work done</label>
+            <textarea id="eng-work-done" rows="4"></textarea>
+            <div class="error-text" id="add-engineering-error"></div>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary">Save entry</button>
+                <button type="button" class="btn-secondary" id="cancel-add-engineering">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ================= Add software modal ================= -->
+    <div class="modal-overlay" id="add-software-modal" hidden>
+        <form class="modal" id="add-software-form">
+            <h2>Add software version</h2>
+            <div class="field-row">
+                <div>
+                    <label for="sw-version">Version number *</label>
+                    <input type="text" id="sw-version" required />
+                </div>
+                <div>
+                    <label for="sw-type">Type</label>
+                    <input type="text" id="sw-type" />
+                </div>
+            </div>
+            <div class="field-row">
+                <div>
+                    <label for="sw-applies">Applies to</label>
+                    <input type="text" id="sw-applies" placeholder="e.g. Radar" />
+                </div>
+                <div>
+                    <label for="sw-status">Status</label>
+                    <input type="text" id="sw-status" placeholder="e.g. Released" />
+                </div>
+            </div>
+            <label for="sw-purpose">Purpose</label>
+            <input type="text" id="sw-purpose" />
+            <label for="sw-release">Release date</label>
+            <input type="date" id="sw-release" />
+            <div class="error-text" id="add-software-error"></div>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary">Save version</button>
+                <button type="button" class="btn-secondary" id="cancel-add-software">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ================= Add connectivity modal ================= -->
+    <div class="modal-overlay" id="add-connectivity-modal" hidden>
+        <form class="modal" id="add-connectivity-form">
+            <h2>Add connectivity record</h2>
+            <h2 id="connectivity-modal-title">Add connectivity record</h2>
+            <label for="conn-serial">Camera serial number *</label>
+            <input type="number" id="conn-serial" required />
+            <div class="field-row">
+                <div>
+                    <label for="conn-wifi">WiFi IP</label>
+                    <input type="text" id="conn-wifi" />
+                </div>
+                <div>
+                    <label for="conn-eth">Ethernet IP</label>
+                    <input type="text" id="conn-eth" />
+                </div>
+            </div>
+            <div class="field-row">
+                <div>
+                    <label for="conn-lan">LAN IP</label>
+                    <input type="text" id="conn-lan" />
+                </div>
+                <div>
+                    <label for="conn-3g">3G IP</label>
+                    <input type="text" id="conn-3g" />
+                </div>
+            </div>
+            <label for="conn-trigger">Trigger</label>
+            <input type="text" id="conn-trigger" placeholder="e.g. Manual update, Redeployment" />
+            <div class="error-text" id="add-connectivity-error"></div>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary">Save record</button>
+                <button type="button" class="btn-secondary" id="cancel-add-connectivity">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ================= Add user modal ================= -->
+    <div class="modal-overlay" id="add-user-modal" hidden>
+        <form class="modal" id="add-user-form">
+            <h2>Add user</h2>
+            <div class="field-row">
+                <div>
+                    <label for="usr-username">Username *</label>
+                    <input type="text" id="usr-username" required />
+                </div>
+                <div>
+                    <label for="usr-password">Password *</label>
+                    <input type="password" id="usr-password" required minlength="8" />
+                </div>
+            </div>
+            <div class="field-row">
+                <div>
+                    <label for="usr-name">Name *</label>
+                    <input type="text" id="usr-name" required />
+                </div>
+                <div>
+                    <label for="usr-surname">Surname *</label>
+                    <input type="text" id="usr-surname" required />
+                </div>
+            </div>
+            <label for="usr-email">TMT email *</label>
+            <input type="email" id="usr-email" required />
+            <div class="field-row">
+                <div>
+                    <label for="usr-department">Department</label>
+                    <input type="text" id="usr-department" />
+                </div>
+                <div>
+                    <label for="usr-role">Role *</label>
+                    <select id="usr-role" required>
+                        <option value="">Select...</option>
+                        <option>Enforcement</option>
+                        <option>Operations</option>
+                        <option>Engineer</option>
+                        <option>Admin</option>
+                    </select>
+                </div>
+            </div>
+            <div class="error-text" id="add-user-error"></div>
+            <div class="modal-actions">
+                <button type="submit" class="btn-primary">Save user</button>
+                <button type="button" class="btn-secondary" id="cancel-add-user">Cancel</button>
+            </div>
+        </form>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
